@@ -1,0 +1,75 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export interface PlayHandle {
+  file: string;
+  pid?: number;
+  done: Promise<number>;
+  cleanup(): Promise<void>;
+}
+
+export interface PlayOpts {
+  dryRun?: boolean;
+  command?: string;
+}
+
+export async function playStream(
+  stream: AsyncIterable<Uint8Array>,
+  opts: PlayOpts = {},
+): Promise<PlayHandle> {
+  const dir = mkdtempSync(join(tmpdir(), "cs-audio-"));
+  const file = join(dir, "out.mp3");
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for await (const ch of stream) {
+    chunks.push(ch);
+    total += ch.byteLength;
+  }
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const ch of chunks) {
+    buf.set(ch, off);
+    off += ch.byteLength;
+  }
+  await Bun.write(file, buf);
+
+  if (opts.dryRun) {
+    return {
+      file,
+      done: Promise.resolve(0),
+      cleanup: async () => {
+        try {
+          unlinkSync(file);
+        } catch {
+          // file may already be gone
+        }
+      },
+    };
+  }
+
+  const cmd = opts.command ?? "afplay";
+  const child = spawn(cmd, [file], { stdio: "ignore" });
+  const done = new Promise<number>((resolve) => {
+    child.on("close", (code) => resolve(code ?? 0));
+  });
+  return {
+    file,
+    pid: child.pid,
+    done,
+    cleanup: async () => {
+      try {
+        child.kill();
+      } catch {
+        // already exited
+      }
+      try {
+        unlinkSync(file);
+      } catch {
+        // already removed
+      }
+    },
+  };
+}
