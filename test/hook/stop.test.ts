@@ -233,7 +233,7 @@ describe("runStopHook", () => {
       },
     });
     expect(code).toBe(0);
-    expect(calls).toBe(4);
+    expect(calls).toBeGreaterThanOrEqual(4);
     expect(synth).toHaveBeenCalledTimes(1);
     expect(state.store.get("s")).toBe("u-new");
   });
@@ -266,5 +266,37 @@ describe("runStopHook", () => {
     expect(calls).toBe(5);
     expect(synth).not.toHaveBeenCalled();
     expect(state.store.get("s")).toBe("u-stuck");
+  });
+
+  test("after fresh entry, picks up newer entry that appears during stability check", async () => {
+    let calls = 0;
+    const synth = mock(() => fakeStream([1]));
+    const play = mock(async () => ({
+      file: "/tmp/x",
+      done: Promise.resolve(0),
+      cleanup: async () => {},
+    }));
+    const state = makeStateStore();
+    const code = await runStopHook({
+      payload: basePayload,
+      deps: {
+        readTranscript: () => {
+          calls += 1;
+          if (calls === 1) return entry("intermediate text", "u-mid");
+          if (calls === 2) return entry("<speak>real ending</speak>", "u-final");
+          return entry("<speak>real ending</speak>", "u-final");
+        },
+        synthesize: synth as never,
+        play: play as never,
+        getLastPlayedUuid: state.get,
+        setLastPlayedUuid: state.set,
+        log: noopLog(),
+        sleep: instantSleep,
+      },
+    });
+    expect(code).toBe(0);
+    expect(state.store.get("s")).toBe("u-final");
+    expect(synth).toHaveBeenCalledTimes(1);
+    expect(play).toHaveBeenCalledTimes(1);
   });
 });

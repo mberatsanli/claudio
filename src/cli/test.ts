@@ -1,6 +1,6 @@
 import { playStream } from "../audio/player";
 import type { Config } from "../config/schema";
-import { ElevenLabsProvider } from "../providers/elevenlabs";
+import { makeProvider } from "../providers/factory";
 
 export interface TestOpts {
   config: Config;
@@ -12,11 +12,10 @@ export async function runTestCommand(text: string, opts: TestOpts): Promise<numb
     console.error("test: text is required");
     return 2;
   }
-  const provCfg = opts.config.providers.elevenlabs;
-  const provider = new ElevenLabsProvider({ apiKey: provCfg.apiKey, model: provCfg.model });
+  const { provider, voiceId } = makeProvider(opts.config);
   try {
-    const stream = provider.synthesize(text, { voiceId: provCfg.voiceId });
-    const handle = await playStream(stream, { dryRun: opts.dryRun });
+    const stream = provider.synthesize(text, { voiceId });
+    const handle = await playStream(stream, { dryRun: opts.dryRun, extension: provider.format });
     await handle.done;
     await handle.cleanup();
     return 0;

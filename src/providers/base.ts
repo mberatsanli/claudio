@@ -9,8 +9,11 @@ export interface SynthOpts {
   model?: string;
 }
 
+export type AudioFormat = "mp3" | "aiff" | "wav";
+
 export interface TTSProvider {
   readonly id: string;
+  readonly format: AudioFormat;
   synthesize(text: string, opts: SynthOpts): AsyncIterable<Uint8Array>;
   listVoices(): Promise<Voice[]>;
 }

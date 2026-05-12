@@ -2,7 +2,13 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmdirSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ProviderError, type SynthOpts, type TTSProvider, type Voice } from "./base";
+import {
+  type AudioFormat,
+  ProviderError,
+  type SynthOpts,
+  type TTSProvider,
+  type Voice,
+} from "./base";
 
 export interface SystemSayOpts {
   voice: string;
@@ -11,6 +17,7 @@ export interface SystemSayOpts {
 
 export class SystemSayProvider implements TTSProvider {
   readonly id = "system";
+  readonly format: AudioFormat = "aiff";
   private readonly cmd: string;
 
   constructor(private readonly opts: SystemSayOpts) {

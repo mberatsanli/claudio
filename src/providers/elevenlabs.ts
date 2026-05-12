@@ -1,4 +1,10 @@
-import { ProviderError, type SynthOpts, type TTSProvider, type Voice } from "./base";
+import {
+  type AudioFormat,
+  ProviderError,
+  type SynthOpts,
+  type TTSProvider,
+  type Voice,
+} from "./base";
 
 export interface ElevenLabsOpts {
   apiKey: string;
@@ -8,6 +14,7 @@ export interface ElevenLabsOpts {
 
 export class ElevenLabsProvider implements TTSProvider {
   readonly id = "elevenlabs";
+  readonly format: AudioFormat = "mp3";
   private readonly baseUrl: string;
 
   constructor(private readonly opts: ElevenLabsOpts) {

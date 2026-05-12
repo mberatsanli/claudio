@@ -26,6 +26,8 @@ export interface RunStopHookOpts {
 
 const TRANSCRIPT_RETRY_ATTEMPTS = 5;
 const TRANSCRIPT_RETRY_DELAY_MS = 200;
+const TRANSCRIPT_STABILITY_CHECKS = 3;
+const TRANSCRIPT_STABILITY_DELAY_MS = 150;
 
 function isFreshEntry(entry: AssistantEntry | null, lastSpoken: string | null): boolean {
   return entry !== null && entry.uuid !== lastSpoken;
@@ -52,6 +54,13 @@ export async function runStopHook({ payload, deps }: RunStopHookOpts): Promise<n
       uuid: entry.uuid,
     });
     return 0;
+  }
+
+  for (let i = 0; i < TRANSCRIPT_STABILITY_CHECKS; i++) {
+    await sleep(TRANSCRIPT_STABILITY_DELAY_MS);
+    const newer = await deps.readTranscript(payload.transcript_path);
+    if (!newer || newer.uuid === entry.uuid) break;
+    entry = newer;
   }
 
   deps.setLastPlayedUuid(payload.session_id, entry.uuid);

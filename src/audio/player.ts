@@ -15,6 +15,7 @@ export interface PlayOpts {
   dryRun?: boolean;
   command?: string;
   detached?: boolean;
+  extension?: string;
 }
 
 export async function playStream(
@@ -22,7 +23,8 @@ export async function playStream(
   opts: PlayOpts = {},
 ): Promise<PlayHandle> {
   const dir = mkdtempSync(join(tmpdir(), "cs-audio-"));
-  const file = join(dir, "out.mp3");
+  const ext = opts.extension ?? "mp3";
+  const file = join(dir, `out.${ext}`);
 
   const chunks: Uint8Array[] = [];
   let total = 0;
