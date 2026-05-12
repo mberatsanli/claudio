@@ -7,17 +7,23 @@ interface AssistantContent {
 
 interface TranscriptLine {
   type?: string;
+  uuid?: string;
   message?: {
     role?: string;
     content?: AssistantContent[] | string;
   };
 }
 
-export function readLastAssistantMessage(path: string): string | null {
+export interface AssistantEntry {
+  text: string;
+  uuid: string;
+}
+
+export function readLastAssistantMessage(path: string): AssistantEntry | null {
   if (!existsSync(path)) return null;
   const raw = readFileSync(path, "utf8");
   const lines = raw.split("\n").filter((l) => l.length > 0);
-  let last: string | null = null;
+  let last: AssistantEntry | null = null;
   for (const line of lines) {
     let parsed: TranscriptLine;
     try {
@@ -26,9 +32,11 @@ export function readLastAssistantMessage(path: string): string | null {
       continue;
     }
     if (parsed.type !== "assistant") continue;
+    const uuid = parsed.uuid;
+    if (!uuid) continue;
     const content = parsed.message?.content;
     if (typeof content === "string") {
-      last = content;
+      last = { text: content, uuid };
       continue;
     }
     if (Array.isArray(content)) {
@@ -36,7 +44,7 @@ export function readLastAssistantMessage(path: string): string | null {
         .filter((c) => c.type === "text" && typeof c.text === "string")
         .map((c) => c.text ?? "")
         .join("");
-      if (text.length > 0) last = text;
+      if (text.length > 0) last = { text, uuid };
     }
   }
   return last;

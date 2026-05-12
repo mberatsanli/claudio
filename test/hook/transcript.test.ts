@@ -24,21 +24,23 @@ describe("readLastAssistantMessage", () => {
     expect(readLastAssistantMessage(path)).toBeNull();
   });
 
-  test("returns last assistant text content", () => {
+  test("returns last assistant entry with text + uuid", () => {
     const path = makeTranscript([
       { type: "user", message: { role: "user", content: "hi" } },
       {
         type: "assistant",
+        uuid: "u-1",
         message: { role: "assistant", content: [{ type: "text", text: "hello there" }] },
       },
     ]);
-    expect(readLastAssistantMessage(path)).toBe("hello there");
+    expect(readLastAssistantMessage(path)).toEqual({ text: "hello there", uuid: "u-1" });
   });
 
   test("concatenates multiple text parts", () => {
     const path = makeTranscript([
       {
         type: "assistant",
+        uuid: "u-2",
         message: {
           role: "assistant",
           content: [
@@ -49,18 +51,19 @@ describe("readLastAssistantMessage", () => {
         },
       },
     ]);
-    expect(readLastAssistantMessage(path)).toBe("part one. part two.");
+    expect(readLastAssistantMessage(path)).toEqual({ text: "part one. part two.", uuid: "u-2" });
   });
 
   test("ignores user and system entries when picking last", () => {
     const path = makeTranscript([
       {
         type: "assistant",
+        uuid: "u-3",
         message: { role: "assistant", content: [{ type: "text", text: "first" }] },
       },
       { type: "user", message: { role: "user", content: "follow-up" } },
     ]);
-    expect(readLastAssistantMessage(path)).toBe("first");
+    expect(readLastAssistantMessage(path)).toEqual({ text: "first", uuid: "u-3" });
   });
 
   test("returns null when no assistant messages", () => {
@@ -80,10 +83,38 @@ describe("readLastAssistantMessage", () => {
         "not json at all",
         JSON.stringify({
           type: "assistant",
+          uuid: "u-4",
           message: { role: "assistant", content: [{ type: "text", text: "ok" }] },
         }),
       ].join("\n"),
     );
-    expect(readLastAssistantMessage(path)).toBe("ok");
+    expect(readLastAssistantMessage(path)).toEqual({ text: "ok", uuid: "u-4" });
+  });
+
+  test("skips assistant entries missing uuid", () => {
+    const path = makeTranscript([
+      {
+        type: "assistant",
+        message: { role: "assistant", content: [{ type: "text", text: "no-uuid" }] },
+      },
+    ]);
+    expect(readLastAssistantMessage(path)).toBeNull();
+  });
+
+  test("returns the LATEST assistant uuid when multiple turns exist", () => {
+    const path = makeTranscript([
+      {
+        type: "assistant",
+        uuid: "u-a",
+        message: { role: "assistant", content: [{ type: "text", text: "older" }] },
+      },
+      { type: "user", message: { role: "user", content: "?" } },
+      {
+        type: "assistant",
+        uuid: "u-b",
+        message: { role: "assistant", content: [{ type: "text", text: "newer" }] },
+      },
+    ]);
+    expect(readLastAssistantMessage(path)).toEqual({ text: "newer", uuid: "u-b" });
   });
 });

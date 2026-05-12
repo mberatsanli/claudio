@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { playStream } from "../audio/player";
 import { defaultConfigDir, loadConfig } from "../config/load";
 import { StopHookPayload } from "../hook/payload";
+import { getLastPlayedUuid, setLastPlayedUuid } from "../hook/state";
 import { runStopHook } from "../hook/stop";
 import { readLastAssistantMessage } from "../hook/transcript";
 import { ElevenLabsProvider } from "../providers/elevenlabs";
@@ -18,7 +19,9 @@ export async function runHookSubcommand(name: string): Promise<number> {
     console.error(`unknown hook: ${name}`);
     return 2;
   }
-  const log = createLogger({ file: join(defaultConfigDir(), "log") });
+  const dir = defaultConfigDir();
+  const stateDir = join(dir, "state");
+  const log = createLogger({ file: join(dir, "log") });
   try {
     const raw = (await readStdin()).trim();
     if (raw.length === 0) {
@@ -26,7 +29,7 @@ export async function runHookSubcommand(name: string): Promise<number> {
       return 0;
     }
     const payload = StopHookPayload.parse(JSON.parse(raw));
-    const config = loadConfig({ dir: defaultConfigDir(), env: process.env });
+    const config = loadConfig({ dir, env: process.env });
     const provCfg = config.providers.elevenlabs;
     const provider = new ElevenLabsProvider({ apiKey: provCfg.apiKey, model: provCfg.model });
     return await runStopHook({
@@ -35,6 +38,8 @@ export async function runHookSubcommand(name: string): Promise<number> {
         readTranscript: readLastAssistantMessage,
         synthesize: (text) => provider.synthesize(text, { voiceId: provCfg.voiceId }),
         play: (stream) => playStream(stream, { detached: true }),
+        getLastPlayedUuid: (sid) => getLastPlayedUuid(stateDir, sid),
+        setLastPlayedUuid: (sid, uuid) => setLastPlayedUuid(stateDir, sid, uuid),
         log,
       },
     });

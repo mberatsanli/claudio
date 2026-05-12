@@ -1,6 +1,7 @@
 import type { Logger } from "../util/log";
 import { extractSpeakBlocks } from "./parser";
 import type { StopHookPayload } from "./payload";
+import type { AssistantEntry } from "./transcript";
 
 export interface PlayedHandle {
   file: string;
@@ -9,9 +10,11 @@ export interface PlayedHandle {
 }
 
 export interface StopHookDeps {
-  readTranscript: (path: string) => string | null | Promise<string | null>;
+  readTranscript: (path: string) => AssistantEntry | null | Promise<AssistantEntry | null>;
   synthesize: (text: string) => AsyncIterable<Uint8Array>;
   play: (stream: AsyncIterable<Uint8Array>) => Promise<PlayedHandle>;
+  getLastPlayedUuid: (sessionId: string) => string | null;
+  setLastPlayedUuid: (sessionId: string, uuid: string) => void;
   log: Logger;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -24,22 +27,38 @@ export interface RunStopHookOpts {
 const TRANSCRIPT_RETRY_ATTEMPTS = 5;
 const TRANSCRIPT_RETRY_DELAY_MS = 200;
 
+function isFreshEntry(entry: AssistantEntry | null, lastSpoken: string | null): boolean {
+  return entry !== null && entry.uuid !== lastSpoken;
+}
+
 export async function runStopHook({ payload, deps }: RunStopHookOpts): Promise<number> {
   const sleep = deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
-  let message = await deps.readTranscript(payload.transcript_path);
-  for (let i = 1; !message && i < TRANSCRIPT_RETRY_ATTEMPTS; i++) {
+  const lastSpoken = deps.getLastPlayedUuid(payload.session_id);
+
+  let entry = await deps.readTranscript(payload.transcript_path);
+  for (let i = 1; !isFreshEntry(entry, lastSpoken) && i < TRANSCRIPT_RETRY_ATTEMPTS; i++) {
     await sleep(TRANSCRIPT_RETRY_DELAY_MS);
-    message = await deps.readTranscript(payload.transcript_path);
+    entry = await deps.readTranscript(payload.transcript_path);
   }
-  if (!message) {
+  if (!entry) {
     deps.log.debug("no assistant message after retries", {
       transcript_path: payload.transcript_path,
     });
     return 0;
   }
-  const blocks = extractSpeakBlocks(message);
+  if (entry.uuid === lastSpoken) {
+    deps.log.debug("transcript still stale (uuid unchanged)", {
+      session_id: payload.session_id,
+      uuid: entry.uuid,
+    });
+    return 0;
+  }
+
+  deps.setLastPlayedUuid(payload.session_id, entry.uuid);
+
+  const blocks = extractSpeakBlocks(entry.text);
   if (blocks.length === 0) {
-    deps.log.debug("no speak blocks", { session_id: payload.session_id });
+    deps.log.debug("no speak blocks", { session_id: payload.session_id, uuid: entry.uuid });
     return 0;
   }
   for (const block of blocks) {
