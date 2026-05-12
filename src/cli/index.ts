@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import pkg from "../../package.json" with { type: "json" };
 import { defaultConfigDir, loadConfig } from "../config/load";
+import type { Config } from "../config/schema";
 import { runTestCommand } from "./test";
 
 const USAGE = `Usage: claude-speak <command> [options]
@@ -22,7 +23,18 @@ async function main(argv: string[]): Promise<number> {
   }
   if (cmd === "test") {
     const text = rest.join(" ");
-    const config = loadConfig({ dir: defaultConfigDir(), env: process.env });
+    if (!text || text.trim().length === 0) {
+      console.error("test: text is required");
+      console.error(`\n${USAGE}`);
+      return 2;
+    }
+    let config: Config;
+    try {
+      config = loadConfig({ dir: defaultConfigDir(), env: process.env });
+    } catch (err) {
+      console.error("config error:", (err as Error).message);
+      return 1;
+    }
     return runTestCommand(text, { config });
   }
   console.error(USAGE);
