@@ -9,10 +9,11 @@ export interface PlayedHandle {
 }
 
 export interface StopHookDeps {
-  readTranscript: (path: string) => string | null;
+  readTranscript: (path: string) => string | null | Promise<string | null>;
   synthesize: (text: string) => AsyncIterable<Uint8Array>;
   play: (stream: AsyncIterable<Uint8Array>) => Promise<PlayedHandle>;
   log: Logger;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface RunStopHookOpts {
@@ -20,10 +21,20 @@ export interface RunStopHookOpts {
   deps: StopHookDeps;
 }
 
+const TRANSCRIPT_RETRY_ATTEMPTS = 5;
+const TRANSCRIPT_RETRY_DELAY_MS = 200;
+
 export async function runStopHook({ payload, deps }: RunStopHookOpts): Promise<number> {
-  const message = deps.readTranscript(payload.transcript_path);
+  const sleep = deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
+  let message = await deps.readTranscript(payload.transcript_path);
+  for (let i = 1; !message && i < TRANSCRIPT_RETRY_ATTEMPTS; i++) {
+    await sleep(TRANSCRIPT_RETRY_DELAY_MS);
+    message = await deps.readTranscript(payload.transcript_path);
+  }
   if (!message) {
-    deps.log.debug("no assistant message", { transcript_path: payload.transcript_path });
+    deps.log.debug("no assistant message after retries", {
+      transcript_path: payload.transcript_path,
+    });
     return 0;
   }
   const blocks = extractSpeakBlocks(message);

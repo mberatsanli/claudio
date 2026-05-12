@@ -11,6 +11,8 @@ function noopLog() {
   return { debug() {}, info() {}, warn() {}, error() {} };
 }
 
+const instantSleep = async () => {};
+
 describe("runStopHook", () => {
   test("returns 0 when no assistant message", async () => {
     const synth = mock(() => fakeStream([1]));
@@ -31,6 +33,7 @@ describe("runStopHook", () => {
         synthesize: synth as never,
         play: play as never,
         log: noopLog(),
+        sleep: instantSleep,
       },
     });
     expect(code).toBe(0);
@@ -56,6 +59,7 @@ describe("runStopHook", () => {
         synthesize: synth as never,
         play: play as never,
         log: noopLog(),
+        sleep: instantSleep,
       },
     });
     expect(code).toBe(0);
@@ -81,6 +85,7 @@ describe("runStopHook", () => {
         synthesize: synth as never,
         play: play as never,
         log: noopLog(),
+        sleep: instantSleep,
       },
     });
     expect(code).toBe(0);
@@ -117,9 +122,71 @@ describe("runStopHook", () => {
             errorCalled += 1;
           },
         },
+        sleep: instantSleep,
       },
     });
     expect(code).toBe(0);
     expect(errorCalled).toBe(1);
+  });
+
+  test("retries readTranscript until it returns text", async () => {
+    let calls = 0;
+    const synth = mock(() => fakeStream([1]));
+    const play = mock(async () => ({
+      file: "/tmp/x",
+      done: Promise.resolve(0),
+      cleanup: async () => {},
+    }));
+    const code = await runStopHook({
+      payload: {
+        session_id: "s",
+        transcript_path: "/tmp/t",
+        hook_event_name: "Stop",
+        stop_hook_active: false,
+      },
+      deps: {
+        readTranscript: () => {
+          calls += 1;
+          return calls >= 3 ? "<speak>finally</speak>" : null;
+        },
+        synthesize: synth as never,
+        play: play as never,
+        log: noopLog(),
+        sleep: instantSleep,
+      },
+    });
+    expect(code).toBe(0);
+    expect(calls).toBeGreaterThanOrEqual(3);
+    expect(synth).toHaveBeenCalledTimes(1);
+  });
+
+  test("gives up after max retries when transcript stays null", async () => {
+    let calls = 0;
+    const synth = mock(() => fakeStream([1]));
+    const code = await runStopHook({
+      payload: {
+        session_id: "s",
+        transcript_path: "/tmp/t",
+        hook_event_name: "Stop",
+        stop_hook_active: false,
+      },
+      deps: {
+        readTranscript: () => {
+          calls += 1;
+          return null;
+        },
+        synthesize: synth as never,
+        play: (async () => ({
+          file: "/tmp/x",
+          done: Promise.resolve(0),
+          cleanup: async () => {},
+        })) as never,
+        log: noopLog(),
+        sleep: instantSleep,
+      },
+    });
+    expect(code).toBe(0);
+    expect(calls).toBe(5);
+    expect(synth).not.toHaveBeenCalled();
   });
 });
