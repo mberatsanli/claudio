@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getLastPlayedUuid, setLastPlayedUuid } from "../../src/hook/state";
+import {
+  clearPlaybackPid,
+  getLastPlayedUuid,
+  killPriorPlayback,
+  recordPlaybackPid,
+  setLastPlayedUuid,
+} from "../../src/hook/state";
 
 let dir: string;
 beforeEach(() => {
@@ -49,5 +56,47 @@ describe("state", () => {
     setLastPlayedUuid(dir, "s2", "uuid-for-s2");
     expect(getLastPlayedUuid(dir, "s1")).toBe("uuid-for-s1");
     expect(getLastPlayedUuid(dir, "s2")).toBe("uuid-for-s2");
+  });
+});
+
+describe("playback PID tracking", () => {
+  test("recordPlaybackPid writes file, clearPlaybackPid removes it", () => {
+    recordPlaybackPid(dir, "s", 12345);
+    expect(existsSync(join(dir, "s.playback.pid"))).toBe(true);
+    expect(readFileSync(join(dir, "s.playback.pid"), "utf8").trim()).toBe("12345");
+    clearPlaybackPid(dir, "s");
+    expect(existsSync(join(dir, "s.playback.pid"))).toBe(false);
+  });
+
+  test("killPriorPlayback no-ops when file missing", () => {
+    expect(() => killPriorPlayback(dir, "no-such-session")).not.toThrow();
+  });
+
+  test("killPriorPlayback removes pid file even when process gone", () => {
+    writeFileSync(join(dir, "s.playback.pid"), "999999");
+    killPriorPlayback(dir, "s");
+    expect(existsSync(join(dir, "s.playback.pid"))).toBe(false);
+  });
+
+  test("killPriorPlayback actually terminates a live process", async () => {
+    const child = spawn("sleep", ["30"], { stdio: "ignore", detached: true });
+    if (child.pid === undefined) throw new Error("spawn failed");
+    child.unref();
+    recordPlaybackPid(dir, "s", child.pid);
+
+    const exited = new Promise<number>((resolve) => {
+      child.on("exit", (code, signal) => resolve(signal ? 1 : (code ?? 0)));
+    });
+
+    killPriorPlayback(dir, "s");
+
+    const result = await Promise.race([
+      exited,
+      new Promise<number>((_, reject) =>
+        setTimeout(() => reject(new Error("process did not exit within 1s")), 1000),
+      ),
+    ]);
+    expect(result).toBe(1);
+    expect(existsSync(join(dir, "s.playback.pid"))).toBe(false);
   });
 });

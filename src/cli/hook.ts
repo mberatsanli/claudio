@@ -2,7 +2,13 @@ import { join } from "node:path";
 import { playStream } from "../audio/player";
 import { defaultConfigDir, loadConfig } from "../config/load";
 import { StopHookPayload } from "../hook/payload";
-import { getLastPlayedUuid, setLastPlayedUuid } from "../hook/state";
+import {
+  clearPlaybackPid,
+  getLastPlayedUuid,
+  killPriorPlayback,
+  recordPlaybackPid,
+  setLastPlayedUuid,
+} from "../hook/state";
 import { runStopHook } from "../hook/stop";
 import { readLastAssistantMessage } from "../hook/transcript";
 import { makeProvider } from "../providers/factory";
@@ -31,12 +37,28 @@ export async function runHookSubcommand(name: string): Promise<number> {
     const payload = StopHookPayload.parse(JSON.parse(raw));
     const config = loadConfig({ dir, env: process.env });
     const { provider, voiceId } = makeProvider(config);
+
+    killPriorPlayback(stateDir, payload.session_id);
+
     return await runStopHook({
       payload,
       deps: {
         readTranscript: readLastAssistantMessage,
         synthesize: (text) => provider.synthesize(text, { voiceId }),
-        play: (stream) => playStream(stream, { detached: true, extension: provider.format }),
+        play: async (stream) => {
+          const handle = await playStream(stream, {
+            detached: true,
+            extension: provider.format,
+          });
+          if (handle.pid !== undefined) {
+            recordPlaybackPid(stateDir, payload.session_id, handle.pid);
+          }
+          const wrappedDone = handle.done.then((code) => {
+            clearPlaybackPid(stateDir, payload.session_id);
+            return code;
+          });
+          return { file: handle.file, done: wrappedDone, cleanup: handle.cleanup };
+        },
         getLastPlayedUuid: (sid) => getLastPlayedUuid(stateDir, sid),
         setLastPlayedUuid: (sid, uuid) => setLastPlayedUuid(stateDir, sid, uuid),
         log,

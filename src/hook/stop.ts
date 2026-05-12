@@ -74,7 +74,11 @@ export async function runStopHook({ payload, deps }: RunStopHookOpts): Promise<n
     try {
       const stream = deps.synthesize(block.text);
       const handle = await deps.play(stream);
-      void handle.done.then(() => handle.cleanup()).catch(() => {});
+      try {
+        await handle.done;
+      } finally {
+        await handle.cleanup();
+      }
     } catch (err) {
       deps.log.error("speak block failed", {
         message: (err as Error).message,
