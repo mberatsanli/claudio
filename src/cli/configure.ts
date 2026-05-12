@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as p from "@clack/prompts";
 import { playStream } from "../audio/player";
@@ -88,6 +88,7 @@ async function listElevenLabsVoices(config: Config): Promise<VoiceChoice[]> {
 }
 
 function saveConfig(dir: string, config: Config): void {
+  mkdirSync(dir, { recursive: true });
   const path = join(dir, "config.json");
   let existing: Record<string, unknown> = {};
   if (existsSync(path)) {

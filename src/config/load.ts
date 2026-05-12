@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type Config, ConfigSchema, defaultConfig } from "./schema";
 
 function interpolate(value: unknown, env: NodeJS.ProcessEnv): unknown {
@@ -16,8 +16,19 @@ function interpolate(value: unknown, env: NodeJS.ProcessEnv): unknown {
   return value;
 }
 
+function resolveConfigPath(dir: string): string {
+  const primary = join(dir, "config.json");
+  if (existsSync(primary)) return primary;
+  const parent = dirname(dir);
+  for (const legacy of LEGACY_CONFIG_DIR_NAMES) {
+    const candidate = join(parent, legacy, "config.json");
+    if (existsSync(candidate)) return candidate;
+  }
+  return primary;
+}
+
 export function loadConfig(opts: { dir: string; env: NodeJS.ProcessEnv }): Config {
-  const path = join(opts.dir, "config.json");
+  const path = resolveConfigPath(opts.dir);
   let raw: unknown;
   if (existsSync(path)) {
     raw = JSON.parse(readFileSync(path, "utf8"));
