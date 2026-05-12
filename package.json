@@ -1,10 +1,10 @@
 {
-  "name": "claude-speak",
+  "name": "claudio",
   "version": "0.0.1",
   "description": "Spoken summaries for Claude Code, marked inline by Claude itself",
   "type": "module",
   "bin": {
-    "claude-speak": "./bin/claude-speak"
+    "claudio": "./bin/claudio"
   },
   "scripts": {
     "build": "bun build src/cli/index.ts --target=bun --outfile=dist/cli.js",

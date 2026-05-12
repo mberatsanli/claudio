@@ -8,14 +8,14 @@ import { runInstallCommand } from "./install";
 import { runStopCommand } from "./stop";
 import { runTestCommand } from "./test";
 
-const USAGE = `Usage: claude-speak <command> [options]
+const USAGE = `Usage: claudio <command> [options]
 
 Commands:
   test "<text>"   Synthesize and play text
-  hook stop       Run as Claude Code Stop hook (reads stdin)
-  install         Add the Stop hook to ~/.claude/settings.json
-  configure       Interactive TUI to change provider/voice
-  stop            Stop any currently-playing claude-speak audio
+  hook            Run as Claude Code hook (reads stdin)
+  install         Add Stop + PostToolUse hooks to ~/.claude/settings.json
+  configure       Interactive TUI to change provider/voice/streaming
+  stop            Stop any currently-playing claudio audio
   --version       Print version
   --help          Print this help`;
 

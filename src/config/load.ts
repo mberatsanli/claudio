@@ -35,6 +35,13 @@ export function loadConfig(opts: { dir: string; env: NodeJS.ProcessEnv }): Confi
   return ConfigSchema.parse(interpolated);
 }
 
+export const CONFIG_DIR_NAME = "claudio";
+export const LEGACY_CONFIG_DIR_NAMES = ["claude-speak"];
+
 export function defaultConfigDir(home = process.env.HOME ?? ""): string {
-  return join(home, ".claude", "claude-speak");
+  return join(home, ".claude", CONFIG_DIR_NAME);
+}
+
+export function legacyConfigDirs(home = process.env.HOME ?? ""): string[] {
+  return LEGACY_CONFIG_DIR_NAMES.map((n) => join(home, ".claude", n));
 }

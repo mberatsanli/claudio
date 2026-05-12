@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CONFIG_DIR_NAME, legacyConfigDirs } from "../config/load";
 
 interface HookEntry {
   hooks: { type: "command"; command: string }[];
@@ -32,17 +33,19 @@ const CONFIG_TEMPLATE = {
   filter: { minLength: 3, maxLength: 1000 },
 };
 
-function isClaudeSpeakCommand(cmd: string): boolean {
-  return cmd === "claude-speak hook" || cmd.startsWith("claude-speak hook ");
+function isManagedCommand(cmd: string): boolean {
+  if (cmd === "claudio" || cmd.startsWith("claudio ")) return true;
+  if (cmd === "claude-speak hook" || cmd.startsWith("claude-speak hook ")) return true;
+  return false;
 }
 
-function pruneStaleClaudeSpeak(settings: Settings, keep: string): boolean {
+function pruneManaged(settings: Settings, keep: string): boolean {
   if (!settings.hooks) return false;
   let changed = false;
   for (const [event, list] of Object.entries(settings.hooks)) {
     const filtered = list
       .map((entry) => ({
-        hooks: entry.hooks.filter((h) => !isClaudeSpeakCommand(h.command) || h.command === keep),
+        hooks: entry.hooks.filter((h) => !isManagedCommand(h.command) || h.command === keep),
       }))
       .filter((entry) => entry.hooks.length > 0);
     if (
@@ -67,28 +70,44 @@ function addHookEntry(settings: Settings, event: string, command: string): boole
   return true;
 }
 
-export function installHook(opts: InstallOpts): void {
+function migrateLegacyConfigDir(home: string): string | null {
+  const target = join(home, ".claude", CONFIG_DIR_NAME);
+  if (existsSync(target)) return null;
+  for (const legacy of legacyConfigDirs(home)) {
+    if (existsSync(legacy)) {
+      cpSync(legacy, target, { recursive: true });
+      return legacy;
+    }
+  }
+  return null;
+}
+
+export function installHook(opts: InstallOpts): { migratedFrom: string | null } {
   const claudeDir = join(opts.home, ".claude");
-  const speakDir = join(claudeDir, "claude-speak");
   mkdirSync(claudeDir, { recursive: true });
-  mkdirSync(speakDir, { recursive: true });
+
+  const migratedFrom = migrateLegacyConfigDir(opts.home);
+  const configDir = join(claudeDir, CONFIG_DIR_NAME);
+  mkdirSync(configDir, { recursive: true });
 
   const settingsPath = join(claudeDir, "settings.json");
   const settings: Settings = existsSync(settingsPath)
     ? JSON.parse(readFileSync(settingsPath, "utf8"))
     : {};
 
-  const pruned = pruneStaleClaudeSpeak(settings, opts.command);
+  const pruned = pruneManaged(settings, opts.command);
   const addedStop = addHookEntry(settings, "Stop", opts.command);
   const addedPost = addHookEntry(settings, "PostToolUse", opts.command);
   if (pruned || addedStop || addedPost) {
     writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
   }
 
-  const configPath = join(speakDir, "config.json");
+  const configPath = join(configDir, "config.json");
   if (!existsSync(configPath)) {
     writeFileSync(configPath, `${JSON.stringify(CONFIG_TEMPLATE, null, 2)}\n`);
   }
+
+  return { migratedFrom };
 }
 
 export function runInstallCommand(home = process.env.HOME ?? ""): number {
@@ -97,14 +116,17 @@ export function runInstallCommand(home = process.env.HOME ?? ""): number {
     return 1;
   }
   try {
-    installHook({ home, command: "claude-speak hook" });
+    const result = installHook({ home, command: "claudio hook" });
+    if (result.migratedFrom) {
+      console.log(`Migrated config from ${result.migratedFrom}`);
+    }
   } catch (err) {
     console.error("install: failed:", (err as Error).message);
     return 1;
   }
   console.log(`Installed hooks into ${join(home, ".claude", "settings.json")}`);
-  console.log(`Config template at ${join(home, ".claude", "claude-speak", "config.json")}`);
+  console.log(`Config at ${join(home, ".claude", CONFIG_DIR_NAME, "config.json")}`);
   console.log("");
-  console.log("Run `claude-speak configure` to pick provider/voice and streaming mode.");
+  console.log("Run `claudio configure` to pick provider/voice and streaming mode.");
   return 0;
 }

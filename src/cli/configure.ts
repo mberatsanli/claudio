@@ -264,7 +264,7 @@ export async function runConfigureCommand(): Promise<number> {
     config = defaultConfig();
   }
 
-  p.intro("claude-speak configure");
+  p.intro("claudio configure");
   let dirty = false;
 
   while (true) {

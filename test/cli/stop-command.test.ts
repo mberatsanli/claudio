@@ -9,7 +9,7 @@ let stateDir: string;
 let fakeHome: string;
 beforeEach(() => {
   fakeHome = mkdtempSync(join(tmpdir(), "cs-stop-"));
-  stateDir = join(fakeHome, ".claude", "claude-speak", "state");
+  stateDir = join(fakeHome, ".claude", "claudio", "state");
 });
 afterEach(() => {
   rmSync(fakeHome, { recursive: true, force: true });

@@ -1,7 +1,7 @@
-<!-- claude-speak:start -->
-## claude-speak (TTS aktif)
+<!-- claudio:start -->
+## claudio (TTS aktif)
 
-Bu ortamda **claude-speak** kurulu. Stop ve PostToolUse hook'ları cevaplarındaki `<speak>...</speak>` bloklarını okur, TTS ile sese çevirir. Kullanıcı metni okurken paralelde sesli özet duyar.
+Bu ortamda **claudio** kurulu. Stop ve PostToolUse hook'ları cevaplarındaki `<speak>...</speak>` bloklarını okur, TTS ile sese çevirir. Kullanıcı metni okurken paralelde sesli özet duyar.
 
 ### Temel kural
 **Her substantive cevabın sonuna bir `<speak>` bloğu ekle** — bir cümlelik sözlü özet, kullanıcının yazdığı dilde, ~15 kelimeyi geçmesin.
@@ -34,5 +34,5 @@ Tool yoksa sadece **bir** `<speak>` cevap sonunda yeter.
 - Cevap sonu `<speak>`: SONUCU söyle ("üç fonksiyon var", "hata yok", "commit attım")
 
 ### Hata durumunda
-TTS başarısız olursa hook sessizce log'a yazar (`~/.claude/claude-speak/log`), seni bloklamaz. Yine de her cevaba ekle.
-<!-- claude-speak:end -->
+TTS başarısız olursa hook sessizce log'a yazar (`~/.claude/claudio/log`), seni bloklamaz. Yine de her cevaba ekle.
+<!-- claudio:end -->
