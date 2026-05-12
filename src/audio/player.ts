@@ -61,7 +61,6 @@ export async function playStream(
     stdio: "ignore",
     detached,
   });
-  if (detached) child.unref();
   const done = new Promise<number>((resolve) => {
     child.on("close", (code) => resolve(code ?? 0));
   });

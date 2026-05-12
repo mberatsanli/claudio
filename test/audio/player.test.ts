@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test";
-import { existsSync, statSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { playStream } from "../../src/audio/player";
 
 async function* fake(): AsyncIterable<Uint8Array> {
@@ -29,4 +31,32 @@ describe("playStream", () => {
     await handle.done; // /usr/bin/true exits 0 quickly
     await handle.cleanup();
   });
+
+  test("await handle.done waits for child to actually exit (detached + ref kept)", async () => {
+    // Regression: previously `child.unref()` was called which let Bun's
+    // event loop tear down before the child's close event fired, so
+    // `await handle.done` returned almost immediately even though afplay
+    // was still playing. We use a tiny shell script that sleeps for 1s
+    // regardless of args — done must take at least that long.
+    const start = Date.now();
+    const handle = await playStream(fake(), { command: sleeperScript, detached: true });
+    await handle.done;
+    const elapsed = Date.now() - start;
+    expect(elapsed).toBeGreaterThanOrEqual(800);
+    await handle.cleanup();
+  });
+});
+
+let sleeperScript: string;
+beforeAll(() => {
+  sleeperScript = join(tmpdir(), `cs-sleeper-${process.pid}.sh`);
+  writeFileSync(sleeperScript, "#!/bin/bash\nsleep 1\n");
+  chmodSync(sleeperScript, 0o755);
+});
+afterAll(() => {
+  try {
+    unlinkSync(sleeperScript);
+  } catch {
+    // ignore
+  }
 });
