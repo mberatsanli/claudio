@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 export const ElevenLabsCfg = z.object({
-  apiKey: z.string().min(1, "elevenlabs.apiKey is required"),
+  apiKey: z
+    .string()
+    .min(1, "elevenlabs.apiKey is required")
+    .refine((v) => !/^\$[A-Z_][A-Z0-9_]*$/.test(v), {
+      message: "elevenlabs.apiKey: env var not set (literal $VAR after interpolation)",
+    }),
   voiceId: z.string().min(1),
   model: z.string().default("eleven_turbo_v2_5"),
 });

@@ -10,7 +10,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
-  process.env.ELEVENLABS_API_KEY = undefined;
+  Reflect.deleteProperty(process.env, "ELEVENLABS_API_KEY");
 });
 
 describe("loadConfig", () => {
@@ -44,5 +44,9 @@ describe("loadConfig", () => {
   test("throws on invalid config", () => {
     writeFileSync(join(dir, "config.json"), JSON.stringify({ provider: "nope" }));
     expect(() => loadConfig({ dir, env: {} })).toThrow();
+  });
+
+  test("throws when $ELEVENLABS_API_KEY is unset (literal survives interpolation)", () => {
+    expect(() => loadConfig({ dir, env: {} })).toThrow(/env var not set/i);
   });
 });
