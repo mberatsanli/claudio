@@ -3,6 +3,7 @@ import pkg from "../../package.json" with { type: "json" };
 import { defaultConfigDir, loadConfig } from "../config/load";
 import type { Config } from "../config/schema";
 import { runHookSubcommand } from "./hook";
+import { runInstallCommand } from "./install";
 import { runTestCommand } from "./test";
 
 const USAGE = `Usage: claude-speak <command> [options]
@@ -10,6 +11,7 @@ const USAGE = `Usage: claude-speak <command> [options]
 Commands:
   test "<text>"   Synthesize and play text
   hook stop       Run as Claude Code Stop hook (reads stdin)
+  install         Add the Stop hook to ~/.claude/settings.json
   --version       Print version
   --help          Print this help`;
 
@@ -43,6 +45,7 @@ async function main(argv: string[]): Promise<number> {
     const sub = rest[0] ?? "";
     return runHookSubcommand(sub);
   }
+  if (cmd === "install") return runInstallCommand();
   console.error(USAGE);
   console.error(`\nUnknown command: ${cmd}`);
   return 1;
