@@ -24,4 +24,17 @@ describe("ConfigSchema", () => {
       >),
     ).toThrow();
   });
+
+  test("rejects literal $VAR apiKey when provider=elevenlabs", () => {
+    const cfg = defaultConfig();
+    cfg.providers.elevenlabs.apiKey = "$ELEVENLABS_API_KEY";
+    expect(() => ConfigSchema.parse(cfg)).toThrow(/env var not set/);
+  });
+
+  test("permits literal $VAR apiKey when provider=system", () => {
+    const cfg = defaultConfig();
+    cfg.provider = "system";
+    cfg.providers.elevenlabs.apiKey = "$ELEVENLABS_API_KEY";
+    expect(() => ConfigSchema.parse(cfg)).not.toThrow();
+  });
 });

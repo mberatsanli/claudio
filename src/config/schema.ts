@@ -1,12 +1,7 @@
 import { z } from "zod";
 
 export const ElevenLabsCfg = z.object({
-  apiKey: z
-    .string()
-    .min(1, "elevenlabs.apiKey is required")
-    .refine((v) => !/^\$[A-Z_][A-Z0-9_]*$/.test(v), {
-      message: "elevenlabs.apiKey: env var not set (literal $VAR after interpolation)",
-    }),
+  apiKey: z.string().min(1, "elevenlabs.apiKey is required"),
   voiceId: z.string().min(1),
   model: z.string().default("eleven_turbo_v2_5"),
 });
@@ -35,7 +30,17 @@ export const ConfigSchema = z
       maxLength: z.number().int().positive().default(1000),
     }),
   })
-  .strict();
+  .strict()
+  .superRefine((cfg, ctx) => {
+    if (cfg.provider !== "elevenlabs") return;
+    if (/^\$[A-Z_][A-Z0-9_]*$/.test(cfg.providers.elevenlabs.apiKey)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["providers", "elevenlabs", "apiKey"],
+        message: "elevenlabs.apiKey: env var not set (literal $VAR after interpolation)",
+      });
+    }
+  });
 
 export type Config = z.infer<typeof ConfigSchema>;
 
