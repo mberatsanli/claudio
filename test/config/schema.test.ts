@@ -1,0 +1,18 @@
+import { describe, expect, test } from "bun:test";
+import { ConfigSchema, defaultConfig } from "../../src/config/schema";
+
+describe("ConfigSchema", () => {
+  test("default config validates", () => {
+    expect(() => ConfigSchema.parse(defaultConfig())).not.toThrow();
+  });
+
+  test("requires elevenlabs apiKey when provider=elevenlabs", () => {
+    const cfg = defaultConfig();
+    cfg.providers.elevenlabs.apiKey = "";
+    expect(() => ConfigSchema.parse(cfg)).toThrow();
+  });
+
+  test("rejects unknown provider id", () => {
+    expect(() => ConfigSchema.parse({ ...defaultConfig(), provider: "nope" as never })).toThrow();
+  });
+});
