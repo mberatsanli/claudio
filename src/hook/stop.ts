@@ -1,4 +1,5 @@
 import type { Logger } from "../util/log";
+import { sanitizeForSpeech } from "../util/sanitize";
 import { extractSpeakBlocks } from "./parser";
 import type { StopHookPayload } from "./payload";
 import type { AssistantEntry } from "./transcript";
@@ -71,8 +72,13 @@ export async function runStopHook({ payload, deps }: RunStopHookOpts): Promise<n
     return 0;
   }
   for (const block of blocks) {
+    const clean = sanitizeForSpeech(block.text);
+    if (clean.length === 0) {
+      deps.log.debug("speak block empty after sanitize", { text: block.text.slice(0, 80) });
+      continue;
+    }
     try {
-      const stream = deps.synthesize(block.text);
+      const stream = deps.synthesize(clean);
       const handle = await deps.play(stream);
       try {
         await handle.done;
@@ -82,7 +88,7 @@ export async function runStopHook({ payload, deps }: RunStopHookOpts): Promise<n
     } catch (err) {
       deps.log.error("speak block failed", {
         message: (err as Error).message,
-        text: block.text.slice(0, 80),
+        text: clean.slice(0, 80),
       });
     }
   }

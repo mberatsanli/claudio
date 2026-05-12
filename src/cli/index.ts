@@ -2,8 +2,10 @@
 import pkg from "../../package.json" with { type: "json" };
 import { defaultConfigDir, loadConfig } from "../config/load";
 import type { Config } from "../config/schema";
+import { runConfigureCommand } from "./configure";
 import { runHookSubcommand } from "./hook";
 import { runInstallCommand } from "./install";
+import { runStopCommand } from "./stop";
 import { runTestCommand } from "./test";
 
 const USAGE = `Usage: claude-speak <command> [options]
@@ -12,6 +14,8 @@ Commands:
   test "<text>"   Synthesize and play text
   hook stop       Run as Claude Code Stop hook (reads stdin)
   install         Add the Stop hook to ~/.claude/settings.json
+  configure       Interactive TUI to change provider/voice
+  stop            Stop any currently-playing claude-speak audio
   --version       Print version
   --help          Print this help`;
 
@@ -46,6 +50,8 @@ async function main(argv: string[]): Promise<number> {
     return runHookSubcommand(sub);
   }
   if (cmd === "install") return runInstallCommand();
+  if (cmd === "stop") return runStopCommand();
+  if (cmd === "configure") return runConfigureCommand();
   console.error(USAGE);
   console.error(`\nUnknown command: ${cmd}`);
   return 1;
