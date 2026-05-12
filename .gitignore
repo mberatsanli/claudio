@@ -5,5 +5,3 @@ dist/
 .env
 .env.*
 !.env.example
-bun.lock
-~/.claude/claude-speak/
