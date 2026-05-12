@@ -15,4 +15,13 @@ describe("ConfigSchema", () => {
   test("rejects unknown provider id", () => {
     expect(() => ConfigSchema.parse({ ...defaultConfig(), provider: "nope" as never })).toThrow();
   });
+
+  test("rejects unknown top-level keys", () => {
+    expect(() =>
+      ConfigSchema.parse({ ...defaultConfig(), enabld: true } as unknown as Record<
+        string,
+        unknown
+      >),
+    ).toThrow();
+  });
 });

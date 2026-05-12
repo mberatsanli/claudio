@@ -10,25 +10,27 @@ export const SystemCfg = z.object({
   voice: z.string().default("Yelda"),
 });
 
-export const ConfigSchema = z.object({
-  enabled: z.boolean().default(true),
-  provider: z.enum(["elevenlabs", "system"]),
-  providers: z.object({
-    elevenlabs: ElevenLabsCfg,
-    system: SystemCfg,
-  }),
-  cache: z.object({
+export const ConfigSchema = z
+  .object({
     enabled: z.boolean().default(true),
-    maxSizeMb: z.number().int().positive().default(500),
-  }),
-  queue: z.object({
-    interruptOnNewPrompt: z.boolean().default(true),
-  }),
-  filter: z.object({
-    minLength: z.number().int().nonnegative().default(3),
-    maxLength: z.number().int().positive().default(1000),
-  }),
-});
+    provider: z.enum(["elevenlabs", "system"]),
+    providers: z.object({
+      elevenlabs: ElevenLabsCfg,
+      system: SystemCfg,
+    }),
+    cache: z.object({
+      enabled: z.boolean().default(true),
+      maxSizeMb: z.number().int().positive().default(500),
+    }),
+    queue: z.object({
+      interruptOnNewPrompt: z.boolean().default(true),
+    }),
+    filter: z.object({
+      minLength: z.number().int().nonnegative().default(3),
+      maxLength: z.number().int().positive().default(1000),
+    }),
+  })
+  .strict();
 
 export type Config = z.infer<typeof ConfigSchema>;
 
