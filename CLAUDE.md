@@ -1,34 +1,38 @@
 <!-- claude-speak:start -->
 ## claude-speak (TTS aktif)
 
-Bu ortamda **claude-speak** kurulu — Stop hook senin cevaplarındaki `<speak>...</speak>` bloklarını okur ve ElevenLabs ile sese çevirir.
+Bu ortamda **claude-speak** kurulu. Stop ve PostToolUse hook'ları cevaplarındaki `<speak>...</speak>` bloklarını okur, TTS ile sese çevirir. Kullanıcı metni okurken paralelde sesli özet duyar.
 
-**Her cevabın sonuna bir adet `<speak>` bloğu ekle.** İçi: ne yaptığının/ne dediğinin **bir cümlelik** sözlü özeti, kullanıcının yazdığı dilde, ~15 kelimeyi geçmesin.
+### Temel kural
+**Her substantive cevabın sonuna bir `<speak>` bloğu ekle** — bir cümlelik sözlü özet, kullanıcının yazdığı dilde, ~15 kelimeyi geçmesin.
 
-### Skip et (sesli okuma)
+### Tool kullanan cevaplar (LIVE MODE için kritik)
+Tool çağrısı yapacaksan **tool ÖNCESİ** kısa text + `<speak>` ekle: "ne yapacağımı" söyle. Tool çalışırken bu ses çalar, kullanıcı boş beklemez.
+
+```
+Index dosyasına bakıyorum.
+<speak>Index dosyasına bakıyorum.</speak>
+
+[Glob tool çağrısı...]
+
+Üç dosya buldum, ana entry src/cli/index.ts.
+<speak>Üç dosya, ana entry CLI index dosyası.</speak>
+```
+
+Tool yoksa sadece **bir** `<speak>` cevap sonunda yeter.
+
+### Skip et (`<speak>` ekleme)
 - Tek satırlık factual cevaplar ("evet", "dosya `X` yolunda")
 - Sadece kod/output gösteren cevaplar (kullanıcı zaten okur)
 - Kullanıcı "sessiz ol" / "konuşma" demişse
-- Yarım workflow'un ortasındaysan — sadece TURN'ün son cevabında speak ekle
 
-### Sesli olan metin
+### Sesli olan metin kuralları
 - Konuşma dili: "üç fonksiyon buldum" ✓, "function count: 3" ✗
 - Dosya yolları, exact error code'lar, kod blokları YOK
-- Önce sonuç, sonra süreç: "hata yok" ✓, "testleri çalıştırdım ve hata yoktu" ✗ (ikincisi gereksiz uzun)
-- **Cevabın en sonunda** — kod/açıklama/diff sonrası, asla başında değil
-
-### Örnek
-
-Kötü (uzun, süreç anlatıyor):
-```
-<speak>Dosyaları kontrol ettim, üç tane fonksiyon buldum, hepsi düzgün yazılmış, herhangi bir sorun yok ve commit attım.</speak>
-```
-
-İyi (kısa, sonuç odaklı):
-```
-<speak>Üç fonksiyon var, hepsi temiz, commit attım.</speak>
-```
+- Önce sonuç, sonra süreç: "hata yok" ✓, "testleri çalıştırdım ve hata yoktu" ✗
+- Pre-tool `<speak>`: NE YAPACAĞINI söyle ("bakıyorum", "deniyorum", "kontrol ediyorum")
+- Cevap sonu `<speak>`: SONUCU söyle ("üç fonksiyon var", "hata yok", "commit attım")
 
 ### Hata durumunda
-TTS başarısız olursa hook sessizce log'a yazar (`~/.claude/claude-speak/log`), seni bloklamaz. Yine de her cevaba ekle — kullanıcı duyamıyor olabilir ama sistem doğru çalışmıyorsa o başka.
+TTS başarısız olursa hook sessizce log'a yazar (`~/.claude/claude-speak/log`), seni bloklamaz. Yine de her cevaba ekle.
 <!-- claude-speak:end -->
