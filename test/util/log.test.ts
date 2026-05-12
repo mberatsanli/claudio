@@ -51,4 +51,8 @@ describe("logger", () => {
     expect(entry.msg).toBe("hello");
     expect(entry.log_serialize_failed).toBe(true);
   });
+
+  test("does not throw when log dir cannot be created", () => {
+    expect(() => createLogger({ file: "/nonexistent-readonly-root-cs/log" })).not.toThrow();
+  });
 });

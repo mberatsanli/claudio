@@ -11,7 +11,11 @@ export interface Logger {
 }
 
 export function createLogger(opts: { file: string }): Logger {
-  mkdirSync(dirname(opts.file), { recursive: true });
+  try {
+    mkdirSync(dirname(opts.file), { recursive: true });
+  } catch {
+    // never throw from logger construction; appendFileSync below will silently no-op
+  }
   const write = (level: Level, msg: string, ctx?: Record<string, unknown>) => {
     const { ts: _ts, level: _level, msg: _msg, ...safe } = ctx ?? {};
     const ts = new Date().toISOString();

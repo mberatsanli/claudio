@@ -13,23 +13,12 @@ async function readStdin(): Promise<string> {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-function safeCreateLogger(file: string) {
-  try {
-    return createLogger({ file });
-  } catch {
-    // Filesystem unwritable (e.g. read-only HOME in tests). Use a no-op logger
-    // so the hook never blocks Claude.
-    const noop = () => {};
-    return { debug: noop, info: noop, warn: noop, error: noop };
-  }
-}
-
 export async function runHookSubcommand(name: string): Promise<number> {
   if (name !== "stop") {
     console.error(`unknown hook: ${name}`);
     return 2;
   }
-  const log = safeCreateLogger(join(defaultConfigDir(), "log"));
+  const log = createLogger({ file: join(defaultConfigDir(), "log") });
   try {
     const raw = (await readStdin()).trim();
     if (raw.length === 0) {
