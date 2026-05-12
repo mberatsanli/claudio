@@ -14,7 +14,13 @@ export function createLogger(opts: { file: string }): Logger {
   mkdirSync(dirname(opts.file), { recursive: true });
   const write = (level: Level, msg: string, ctx?: Record<string, unknown>) => {
     const { ts: _ts, level: _level, msg: _msg, ...safe } = ctx ?? {};
-    const line = JSON.stringify({ ts: new Date().toISOString(), level, msg, ...safe });
+    const ts = new Date().toISOString();
+    let line: string;
+    try {
+      line = JSON.stringify({ ts, level, msg, ...safe });
+    } catch {
+      line = JSON.stringify({ ts, level, msg, log_serialize_failed: true });
+    }
     try {
       appendFileSync(opts.file, `${line}\n`);
     } catch {

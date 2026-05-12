@@ -40,4 +40,15 @@ describe("logger", () => {
     expect(entry.ts).not.toBe("FAKE_TS");
     expect(entry.extra).toBe(42);
   });
+
+  test("does not throw on circular ctx", () => {
+    const log = createLogger({ file: join(dir, "log") });
+    const circ: Record<string, unknown> = { name: "loop" };
+    circ.self = circ;
+    expect(() => log.info("hello", circ)).not.toThrow();
+    const entry = JSON.parse(readFileSync(join(dir, "log"), "utf8").trim());
+    expect(entry.level).toBe("info");
+    expect(entry.msg).toBe("hello");
+    expect(entry.log_serialize_failed).toBe(true);
+  });
 });
