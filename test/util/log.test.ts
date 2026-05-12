@@ -25,4 +25,19 @@ describe("logger", () => {
     expect(first.foo).toBe(1);
     expect(typeof first.ts).toBe("string");
   });
+
+  test("ctx cannot clobber structural fields", () => {
+    const log = createLogger({ file: join(dir, "log") });
+    log.info("real message", {
+      ts: "FAKE_TS",
+      level: "warn",
+      msg: "FAKE_MSG",
+      extra: 42,
+    } as unknown as Record<string, unknown>);
+    const entry = JSON.parse(readFileSync(join(dir, "log"), "utf8").trim());
+    expect(entry.level).toBe("info");
+    expect(entry.msg).toBe("real message");
+    expect(entry.ts).not.toBe("FAKE_TS");
+    expect(entry.extra).toBe(42);
+  });
 });
