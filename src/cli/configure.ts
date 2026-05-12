@@ -10,6 +10,49 @@ import { makeProvider } from "../providers/factory";
 interface VoiceChoice {
   id: string;
   label: string;
+  locale: string;
+}
+
+const LANG_NAMES: Record<string, string> = {
+  ar: "Arabic",
+  cs: "Czech",
+  da: "Danish",
+  de: "German",
+  el: "Greek",
+  en: "English",
+  es: "Spanish",
+  fi: "Finnish",
+  fr: "French",
+  he: "Hebrew",
+  hi: "Hindi",
+  hu: "Hungarian",
+  id: "Indonesian",
+  it: "Italian",
+  ja: "Japanese",
+  ko: "Korean",
+  nl: "Dutch",
+  no: "Norwegian",
+  pl: "Polish",
+  pt: "Portuguese",
+  ro: "Romanian",
+  ru: "Russian",
+  sk: "Slovak",
+  sv: "Swedish",
+  th: "Thai",
+  tr: "Turkish",
+  uk: "Ukrainian",
+  vi: "Vietnamese",
+  zh: "Chinese",
+};
+
+function langKey(locale: string): string {
+  if (!locale) return "unknown";
+  return locale.replace("-", "_").split("_")[0]?.toLowerCase() ?? "unknown";
+}
+
+function langDisplay(locale: string): string {
+  const key = langKey(locale);
+  return LANG_NAMES[key] ?? key.toUpperCase();
 }
 
 function listSystemVoices(): VoiceChoice[] {
@@ -23,14 +66,8 @@ function listSystemVoices(): VoiceChoice[] {
     const name = match[1]?.trim();
     const locale = match[2]?.trim();
     if (!name || !locale) continue;
-    voices.push({ id: name, label: `${name} (${locale})` });
+    voices.push({ id: name, label: `${name} (${locale})`, locale });
   }
-  voices.sort((a, b) => {
-    const aIsTr = a.label.includes("tr_TR");
-    const bIsTr = b.label.includes("tr_TR");
-    if (aIsTr !== bIsTr) return aIsTr ? -1 : 1;
-    return a.label.localeCompare(b.label);
-  });
   return voices;
 }
 
@@ -43,6 +80,7 @@ async function listElevenLabsVoices(config: Config): Promise<VoiceChoice[]> {
     return voices.map((v) => ({
       id: v.id,
       label: `${v.name}${v.language ? ` (${v.language})` : ""}`,
+      locale: v.language ?? "",
     }));
   } catch {
     return [];
@@ -94,11 +132,11 @@ async function changeProvider(config: Config): Promise<Config> {
 async function changeVoice(config: Config): Promise<Config> {
   const s = p.spinner();
   s.start(`Loading ${config.provider} voices...`);
-  const voices =
+  const all =
     config.provider === "system" ? listSystemVoices() : await listElevenLabsVoices(config);
-  s.stop(`Found ${voices.length} voice${voices.length === 1 ? "" : "s"}`);
+  s.stop(`Found ${all.length} voice${all.length === 1 ? "" : "s"}`);
 
-  if (voices.length === 0) {
+  if (all.length === 0) {
     p.note(
       config.provider === "elevenlabs"
         ? "Could not fetch voices. Check ELEVENLABS_API_KEY."
@@ -113,10 +151,75 @@ async function changeVoice(config: Config): Promise<Config> {
       ? config.providers.system.voice
       : config.providers.elevenlabs.voiceId;
 
+  let voices = all;
+  const byLang = new Map<string, VoiceChoice[]>();
+  for (const v of all) {
+    const k = langKey(v.locale);
+    const bucket = byLang.get(k);
+    if (bucket) bucket.push(v);
+    else byLang.set(k, [v]);
+  }
+  if (byLang.size > 1) {
+    const currentLang = langKey(all.find((v) => v.id === currentId)?.locale ?? "");
+    const langOptions = [...byLang.entries()]
+      .map(([key, vs]) => ({
+        value: key,
+        label: `${langDisplay(key)} (${vs.length})${key === currentLang ? "  ← current" : ""}`,
+      }))
+      .sort((a, b) => {
+        if (a.value === currentLang) return -1;
+        if (b.value === currentLang) return 1;
+        return a.label.localeCompare(b.label);
+      });
+    langOptions.unshift({ value: "__all__", label: `All languages (${all.length})` });
+
+    const langChoice = await p.select<string>({
+      message: "Select language",
+      initialValue: currentLang || "__all__",
+      options: langOptions,
+      maxItems: 12,
+    });
+    if (p.isCancel(langChoice)) return config;
+    if (langChoice !== "__all__") {
+      voices = byLang.get(langChoice) ?? all;
+    }
+  }
+
+  if (voices.length > 15) {
+    const filter = await p.text({
+      message: `Filter ${voices.length} voices (substring, blank = all)`,
+      placeholder: "e.g. yelda, rachel",
+    });
+    if (p.isCancel(filter)) return config;
+    const query = String(filter ?? "")
+      .toLowerCase()
+      .trim();
+    if (query.length > 0) {
+      const matched = voices.filter(
+        (v) => v.label.toLowerCase().includes(query) || v.id.toLowerCase().includes(query),
+      );
+      if (matched.length === 0) {
+        p.note(`No voices matched "${query}" — showing all`, "no matches");
+      } else {
+        voices = matched;
+        p.note(`${matched.length} match${matched.length === 1 ? "" : "es"}`, "filtered");
+      }
+    }
+  }
+
+  const sorted = [...voices].sort((a, b) => {
+    if (a.id === currentId) return -1;
+    if (b.id === currentId) return 1;
+    return 0;
+  });
+
   const choice = await p.select<string>({
     message: "Select voice",
     initialValue: currentId,
-    options: voices.map((v) => ({ value: v.id, label: v.label })),
+    options: sorted.map((v) => ({
+      value: v.id,
+      label: v.id === currentId ? `${v.label}  ← current` : v.label,
+    })),
     maxItems: 12,
   });
   if (p.isCancel(choice)) return config;
