@@ -21,4 +21,12 @@ describe("playStream", () => {
     expect(handle.pid).toBeUndefined();
     await handle.cleanup();
   });
+
+  test("non-dryRun with detached: true sets detached flag (mocks afplay)", async () => {
+    // Use a fast no-op command so the test doesn't try to play audio
+    const handle = await playStream(fake(), { command: "true", detached: true });
+    expect(handle.detached).toBe(true);
+    await handle.done; // /usr/bin/true exits 0 quickly
+    await handle.cleanup();
+  });
 });

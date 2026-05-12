@@ -6,6 +6,7 @@ import { join } from "node:path";
 export interface PlayHandle {
   file: string;
   pid?: number;
+  detached: boolean;
   done: Promise<number>;
   cleanup(): Promise<void>;
 }
@@ -13,6 +14,7 @@ export interface PlayHandle {
 export interface PlayOpts {
   dryRun?: boolean;
   command?: string;
+  detached?: boolean;
 }
 
 export async function playStream(
@@ -39,6 +41,7 @@ export async function playStream(
   if (opts.dryRun) {
     return {
       file,
+      detached: false,
       done: Promise.resolve(0),
       cleanup: async () => {
         try {
@@ -51,13 +54,19 @@ export async function playStream(
   }
 
   const cmd = opts.command ?? "afplay";
-  const child = spawn(cmd, [file], { stdio: "ignore" });
+  const detached = opts.detached === true;
+  const child = spawn(cmd, [file], {
+    stdio: "ignore",
+    detached,
+  });
+  if (detached) child.unref();
   const done = new Promise<number>((resolve) => {
     child.on("close", (code) => resolve(code ?? 0));
   });
   return {
     file,
     pid: child.pid,
+    detached,
     done,
     cleanup: async () => {
       try {

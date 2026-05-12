@@ -2,12 +2,14 @@
 import pkg from "../../package.json" with { type: "json" };
 import { defaultConfigDir, loadConfig } from "../config/load";
 import type { Config } from "../config/schema";
+import { runHookSubcommand } from "./hook";
 import { runTestCommand } from "./test";
 
 const USAGE = `Usage: claude-speak <command> [options]
 
 Commands:
   test "<text>"   Synthesize and play text
+  hook stop       Run as Claude Code Stop hook (reads stdin)
   --version       Print version
   --help          Print this help`;
 
@@ -36,6 +38,10 @@ async function main(argv: string[]): Promise<number> {
       return 1;
     }
     return runTestCommand(text, { config });
+  }
+  if (cmd === "hook") {
+    const sub = rest[0] ?? "";
+    return runHookSubcommand(sub);
   }
   console.error(USAGE);
   console.error(`\nUnknown command: ${cmd}`);
