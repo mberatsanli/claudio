@@ -1,0 +1,22 @@
+{
+  "name": "claude-speak",
+  "version": "0.0.1",
+  "description": "Spoken summaries for Claude Code, marked inline by Claude itself",
+  "type": "module",
+  "bin": { "claude-speak": "./bin/claude-speak" },
+  "scripts": {
+    "build": "bun build src/cli/index.ts --target=bun --outfile=dist/cli.js",
+    "test": "bun test",
+    "lint": "biome check .",
+    "format": "biome format --write ."
+  },
+  "engines": { "bun": ">=1.1.0" },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.0",
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "zod": "^3.23.0"
+  }
+}
