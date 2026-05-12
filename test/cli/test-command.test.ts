@@ -22,6 +22,7 @@ describe("test command", () => {
       dryRun: true,
       config: {
         provider: "elevenlabs",
+        streamingMode: "stop",
         providers: {
           elevenlabs: { apiKey: "x", voiceId: "v1", model: "eleven_turbo_v2_5" },
           system: { voice: "Yelda" },

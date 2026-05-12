@@ -66,4 +66,54 @@ describe("installHook", () => {
     expect(out.model).toBe("claude-opus-4-7");
     expect(out.hooks.Stop).toHaveLength(1);
   });
+
+  test("registers Stop AND PostToolUse hooks when using new generic command", () => {
+    installHook({ home, command: "claude-speak hook" });
+    const out = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
+    expect(out.hooks.Stop[0].hooks[0].command).toBe("claude-speak hook");
+    expect(out.hooks.PostToolUse[0].hooks[0].command).toBe("claude-speak hook");
+  });
+
+  test("migration: replaces stale `hook stop` with `hook` and adds PostToolUse", () => {
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    writeFileSync(
+      join(home, ".claude", "settings.json"),
+      JSON.stringify({
+        hooks: {
+          Stop: [{ hooks: [{ type: "command", command: "claude-speak hook stop" }] }],
+        },
+      }),
+    );
+    installHook({ home, command: "claude-speak hook" });
+    const out = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
+    const stopCommands = out.hooks.Stop.flatMap((e: { hooks: { command: string }[] }) =>
+      e.hooks.map((h) => h.command),
+    );
+    expect(stopCommands).toContain("claude-speak hook");
+    expect(stopCommands).not.toContain("claude-speak hook stop");
+    expect(out.hooks.PostToolUse[0].hooks[0].command).toBe("claude-speak hook");
+  });
+
+  test("preserves non-claude-speak entries during migration", () => {
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    writeFileSync(
+      join(home, ".claude", "settings.json"),
+      JSON.stringify({
+        hooks: {
+          Stop: [
+            { hooks: [{ type: "command", command: "claude-speak hook stop" }] },
+            { hooks: [{ type: "command", command: "other-tool" }] },
+          ],
+        },
+      }),
+    );
+    installHook({ home, command: "claude-speak hook" });
+    const out = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
+    const stopCommands = out.hooks.Stop.flatMap((e: { hooks: { command: string }[] }) =>
+      e.hooks.map((h) => h.command),
+    );
+    expect(stopCommands).toContain("other-tool");
+    expect(stopCommands).toContain("claude-speak hook");
+    expect(stopCommands).not.toContain("claude-speak hook stop");
+  });
 });

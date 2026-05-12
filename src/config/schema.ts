@@ -14,6 +14,7 @@ export const ConfigSchema = z
   .object({
     enabled: z.boolean().default(true),
     provider: z.enum(["elevenlabs", "system"]),
+    streamingMode: z.enum(["stop", "live"]).default("stop"),
     providers: z.object({
       elevenlabs: ElevenLabsCfg,
       system: SystemCfg,
@@ -48,6 +49,7 @@ export function defaultConfig(): Config {
   return {
     enabled: true,
     provider: "elevenlabs",
+    streamingMode: "stop",
     providers: {
       elevenlabs: {
         apiKey: "PLACEHOLDER",

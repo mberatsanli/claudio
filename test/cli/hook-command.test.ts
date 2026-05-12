@@ -22,4 +22,20 @@ describe("hook subcommand", () => {
       .nothrow();
     expect(proc.exitCode).toBe(0);
   });
+
+  test("generic `hook` (no subcommand) accepted", async () => {
+    const proc = await $`echo "" | bun run src/cli/index.ts hook`
+      .env({ ...process.env, HOME: "/nonexistent-cs-hook-h" })
+      .quiet()
+      .nothrow();
+    expect(proc.exitCode).toBe(0);
+  });
+
+  test("post-tool subcommand accepted", async () => {
+    const proc = await $`echo "" | bun run src/cli/index.ts hook post-tool`
+      .env({ ...process.env, HOME: "/nonexistent-cs-hook-h" })
+      .quiet()
+      .nothrow();
+    expect(proc.exitCode).toBe(0);
+  });
 });

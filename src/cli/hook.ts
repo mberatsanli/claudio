@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { playStream } from "../audio/player";
 import { defaultConfigDir, loadConfig } from "../config/load";
-import { StopHookPayload } from "../hook/payload";
+import { HookPayload } from "../hook/payload";
 import {
   clearPlaybackPid,
   getLastPlayedUuid,
@@ -21,7 +21,7 @@ async function readStdin(): Promise<string> {
 }
 
 export async function runHookSubcommand(name: string): Promise<number> {
-  if (name !== "stop") {
+  if (name !== "" && name !== "stop" && name !== "post-tool" && name !== "speak") {
     console.error(`unknown hook: ${name}`);
     return 2;
   }
@@ -34,10 +34,18 @@ export async function runHookSubcommand(name: string): Promise<number> {
       log.debug("empty stdin, nothing to do");
       return 0;
     }
-    const payload = StopHookPayload.parse(JSON.parse(raw));
+    const payload = HookPayload.parse(JSON.parse(raw));
     const config = loadConfig({ dir, env: process.env });
-    const { provider, voiceId } = makeProvider(config);
 
+    if (!config.enabled) {
+      log.debug("disabled in config", { event: payload.hook_event_name });
+      return 0;
+    }
+    if (config.streamingMode === "stop" && payload.hook_event_name === "PostToolUse") {
+      return 0;
+    }
+
+    const { provider, voiceId } = makeProvider(config);
     killPriorPlayback(stateDir, payload.session_id);
 
     return await runStopHook({
@@ -65,7 +73,7 @@ export async function runHookSubcommand(name: string): Promise<number> {
       },
     });
   } catch (err) {
-    log.error("hook stop failed", { message: (err as Error).message });
+    log.error("hook failed", { message: (err as Error).message });
     return 0; // never block Claude
   }
 }

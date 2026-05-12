@@ -129,6 +129,25 @@ async function changeProvider(config: Config): Promise<Config> {
   return { ...config, provider: choice };
 }
 
+async function changeStreamingMode(config: Config): Promise<Config> {
+  const choice = await p.select<"stop" | "live">({
+    message: "Select streaming mode",
+    initialValue: config.streamingMode,
+    options: [
+      {
+        value: "stop",
+        label: "stop — speak at end of turn only (conservative)",
+      },
+      {
+        value: "live",
+        label: "live — also speak between tool calls (more responsive)",
+      },
+    ],
+  });
+  if (p.isCancel(choice)) return config;
+  return { ...config, streamingMode: choice };
+}
+
 async function changeVoice(config: Config): Promise<Config> {
   const s = p.spinner();
   s.start(`Loading ${config.provider} voices...`);
@@ -254,13 +273,17 @@ export async function runConfigureCommand(): Promise<number> {
       config.provider === "system"
         ? config.providers.system.voice
         : config.providers.elevenlabs.voiceId;
-    p.note(`provider: ${provLabel}\nvoice:    ${voice}`, "current");
+    p.note(
+      `provider:  ${provLabel}\nvoice:     ${voice}\nstreaming: ${config.streamingMode}`,
+      "current",
+    );
 
     const action = await p.select<string>({
       message: "What now?",
       options: [
         { value: "voice", label: "Change voice" },
         { value: "provider", label: "Change provider" },
+        { value: "streaming", label: "Change streaming mode (stop / live)" },
         { value: "preview", label: "Preview current voice" },
         { value: "save", label: dirty ? "Save and exit" : "Exit" },
       ],
@@ -277,6 +300,12 @@ export async function runConfigureCommand(): Promise<number> {
       }
     } else if (action === "provider") {
       const next = await changeProvider(config);
+      if (next !== config) {
+        config = next;
+        dirty = true;
+      }
+    } else if (action === "streaming") {
+      const next = await changeStreamingMode(config);
       if (next !== config) {
         config = next;
         dirty = true;
