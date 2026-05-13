@@ -275,7 +275,7 @@ export async function runConfigureCommand(): Promise<number> {
         ? config.providers.system.voice
         : config.providers.elevenlabs.voiceId;
     p.note(
-      `provider:  ${provLabel}\nvoice:     ${voice}\nstreaming: ${config.streamingMode}`,
+      `enabled:   ${config.enabled ? "yes" : "no (muted)"}\nprovider:  ${provLabel}\nvoice:     ${voice}\nstreaming: ${config.streamingMode}`,
       "current",
     );
 
@@ -285,6 +285,10 @@ export async function runConfigureCommand(): Promise<number> {
         { value: "voice", label: "Change voice" },
         { value: "provider", label: "Change provider" },
         { value: "streaming", label: "Change streaming mode (stop / live)" },
+        {
+          value: "enabled",
+          label: config.enabled ? "Mute (disable audio)" : "Unmute (enable audio)",
+        },
         { value: "preview", label: "Preview current voice" },
         { value: "save", label: dirty ? "Save and exit" : "Exit" },
       ],
@@ -311,6 +315,9 @@ export async function runConfigureCommand(): Promise<number> {
         config = next;
         dirty = true;
       }
+    } else if (action === "enabled") {
+      config = { ...config, enabled: !config.enabled };
+      dirty = true;
     } else if (action === "preview") {
       await previewVoice(config);
     } else {

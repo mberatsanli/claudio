@@ -7,6 +7,7 @@ import { runHookSubcommand } from "./hook";
 import { runInstallCommand } from "./install";
 import { runStopCommand } from "./stop";
 import { runTestCommand } from "./test";
+import { runMuteCommand, runUnmuteCommand } from "./toggle";
 
 const USAGE = `Usage: claudio <command> [options]
 
@@ -15,7 +16,9 @@ Commands:
   hook            Run as Claude Code hook (reads stdin)
   install         Add Stop + PostToolUse hooks to ~/.claude/settings.json
   configure       Interactive TUI to change provider/voice/streaming
-  stop            Stop any currently-playing claudio audio
+  stop            Stop currently-playing claudio audio (one-shot)
+  mute            Disable all future audio (sets enabled=false)
+  unmute          Re-enable audio (sets enabled=true)
   --version       Print version
   --help          Print this help`;
 
@@ -51,6 +54,8 @@ async function main(argv: string[]): Promise<number> {
   }
   if (cmd === "install") return runInstallCommand();
   if (cmd === "stop") return runStopCommand();
+  if (cmd === "mute") return runMuteCommand();
+  if (cmd === "unmute") return runUnmuteCommand();
   if (cmd === "configure") return runConfigureCommand();
   console.error(USAGE);
   console.error(`\nUnknown command: ${cmd}`);
